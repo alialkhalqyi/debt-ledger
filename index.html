@@ -53,6 +53,7 @@ label{font-size:13px;color:var(--mut)}
 #lock input{max-width:220px;text-align:center;font-size:24px;letter-spacing:8px}
 .scroll{overflow-x:auto}
 svg text{fill:var(--mut);font:11px Cairo,Tahoma,sans-serif}
+@media print{header,nav,.fab,.bar,#sheet,#toast,.seg{display:none!important}body{background:#fff;padding:0}.card{break-inside:avoid}}.badge{background:var(--r);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-inline-start:4px}
 </style>
 </head>
 <body>
@@ -100,7 +101,7 @@ var TABS=[['home','الرئيسية'],['c','الزبائن'],['s','المورد�
 function go(t){tab=t;q='';render();window.scrollTo(0,0)}
 function render(){
   TABS[4][1]=S.set.damar;
-  $('nav').innerHTML=TABS.map(function(t){return'<button class="'+(tab===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+esc(t[1])+'</button>'}).join('');
+  $('nav').innerHTML=TABS.map(function(t){return'<button class="'+(tab===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+esc(t[1])+(t[0]==='home'&&overdueN()?'<span class="badge">'+overdueN()+'</span>':'')+'</button>'}).join('');
   $('sub').textContent=new Date().toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
   $('fab').style.display=(tab==='rep'||tab==='home')?'none':'block';
   var m=$('main');
@@ -114,14 +115,14 @@ function boxToday(d){var s=dayStats(d),pc=0,ps=0;S.parties.forEach(function(p){p
 function home(){
   var d=today(),s=dayStats(d),profit=s.cash+s.cred-s.cost-s.exp,due=[];
   S.parties.forEach(function(p){var n=nextDue(p);if(n&&n<=addDays(d,3))due.push([n,p])});due.sort(function(a,b){return a[0]<b[0]?-1:1});
-  return'<div class="grid"><div class="card"><div class="k">لك عند الزبائن</div><div class="v g">'+money(total('c'))+'</div></div>'+
+  return backupBanner()+'<div class="card"><div class="k">صافي مركزك (لك − عليك)</div><div class="v '+(total('c')-total('s')-total('d')>=0?'g':'r')+'">'+money(total('c')-total('s')-total('d'))+'</div></div><div class="grid"><div class="card"><div class="k">لك عند الزبائن</div><div class="v g">'+money(total('c'))+'</div></div>'+
   '<div class="card"><div class="k">عليك للموردين</div><div class="v r">'+money(total('s'))+'</div></div>'+
   '<div class="card"><div class="k">مبيعات اليوم</div><div class="v">'+money(s.cash+s.cred)+'</div></div>'+
   '<div class="card"><div class="k">ربح اليوم</div><div class="v '+(profit>=0?'g':'r')+'">'+money(profit)+'</div></div></div>'+
   '<div class="card"><div class="k">الصندوق الآن (نقد اليوم)</div><div class="v">'+money(boxToday(d))+'</div></div>'+
   (total('d')?'<div class="card"><div class="k">'+esc(S.set.damar)+'</div><div class="v a">'+money(total('d'))+'</div></div>':'')+
   '<div class="card"><h2>تذكيرات السداد</h2>'+(due.length?due.map(function(x){var p=x[1];return'<div class="row tap" onclick="openParty(\''+p.id+'\')"><div><div class="n">'+esc(p.name)+'</div><div class="k">'+esc(title(p.t))+'</div></div><div style="text-align:left"><div class="v" style="font-size:17px">'+money(bal(p))+'</div>'+dueChip(x[0])+'</div></div>'}).join(''):'<div class="empty">لا توجد مواعيد قريبة. كل شيء مرتب.</div>')+'</div>'+
-  '<div class="bar"><button class="b g2" onclick="cashForm()">تسجيل بيع أو مصروف</button><button class="b o" onclick="newParty(\'c\')">زبون جديد</button></div>';
+  topDebtors()+'<div class="bar"><button class="b g2" onclick="cashForm()">تسجيل بيع أو مصروف</button><button class="b o" onclick="newParty(\'c\')">زبون جديد</button></div>';
 }
 
 /* parties */
@@ -151,7 +152,7 @@ function openParty(id){
   sheet('<h2>'+esc(p.name)+'</h2><div class="k">'+esc(p.phone||'')+'</div><div class="v '+(b>0?(p.t==='c'?'g':'r'):'')+'">المتبقي: '+money(b)+'</div>'+(due?'<div>'+dueChip(due)+'</div>':'')+
   '<div class="bar"><button class="b r2" onclick="txForm(\''+id+'\',\'debt\')">+ '+L[0]+'</button><button class="b g2" onclick="txForm(\''+id+'\',\'pay\')">+ '+L[1]+'</button>'+wa+'</div>'+
   '<div class="card" style="margin:0">'+(tx.length?tx.map(function(t){return'<div class="row"><div><div class="n '+(t.k==='debt'?'r':'g')+'">'+L[t.k==='debt'?0:1]+' '+money(t.a)+'</div><div class="k">'+t.d+(t.due?' · الاستحقاق '+t.due:'')+(t.n?' · '+esc(t.n):'')+'</div></div><button class="b o" onclick="delTx(\''+id+'\',\''+t.id+'\')" aria-label="حذف">حذف</button></div>'}).join(''):'<div class="empty">لا توجد معاملات.</div>')+'</div>'+
-  '<div class="bar"><button class="b o" onclick="delParty(\''+id+'\')">حذف الحساب</button><button class="b o" onclick="closeSheet()">إغلاق</button></div>');
+  '<div class="bar"><button class="b" onclick="stmt(\''+id+'\')">كشف حساب</button><button class="b o" onclick="editParty(\''+id+'\')">تعديل</button><button class="b o" onclick="delParty(\''+id+'\')">حذف الحساب</button><button class="b o" onclick="closeSheet()">إغلاق</button></div>');
 }
 function txForm(id,k){
   var L=LBL[S.parties.filter(function(x){return x.id===id})[0].t];
@@ -173,12 +174,12 @@ function cashView(){
   return'<input type="date" value="'+d+'" onchange="cashDay=this.value;render()">'+
   '<div class="grid"><div class="card"><div class="k">نقدي</div><div class="v">'+money(s.cash)+'</div></div><div class="card"><div class="k">آجل</div><div class="v a">'+money(s.cred)+'</div></div><div class="card"><div class="k">تكلفة + مصروفات</div><div class="v r">'+money(s.cost+s.exp)+'</div></div><div class="card"><div class="k">الربح</div><div class="v '+(profit>=0?'g':'r')+'">'+money(profit)+'</div></div></div>'+
   '<div class="card"><div class="k">الصندوق (نقد + دفعات الزبائن − مصروفات − سداد الموردين − سحبيات)</div><div class="v">'+money(boxToday(d))+'</div></div>'+
-  '<div class="card"><h2>حركات اليوم</h2>'+(es.length?es.map(function(e){return'<div class="row"><div><div class="n">'+CK[e.k]+'</div><div class="k">'+esc(e.n||'')+'</div></div><div><b class="'+(e.k==='cash'||e.k==='cred'?'g':'r')+'">'+money(e.a)+'</b> <button class="b o" onclick="delCash(\''+e.id+'\')">حذف</button></div></div>'}).join(''):'<div class="empty">لا توجد حركات. اضغط + لتسجيل بيع أو مصروف.</div>')+'</div>';
+  '<div class="card"><h2>حركات اليوم</h2>'+(es.length?es.map(function(e){return'<div class="row"><div><div class="n">'+CK[e.k]+'</div><div class="k">'+(e.k==='exp'&&e.c?esc(e.c)+' · ':'')+esc(e.n||'')+'</div></div><div><b class="'+(e.k==='cash'||e.k==='cred'?'g':'r')+'">'+money(e.a)+'</b> <button class="b o" onclick="delCash(\''+e.id+'\')">حذف</button></div></div>'}).join(''):'<div class="empty">لا توجد حركات. اضغط + لتسجيل بيع أو مصروف.</div>')+'</div>';
 }
 function cashForm(){
-  sheet('<h2>حركة جديدة</h2><label>النوع</label><select id="ck"><option value="cash">بيع نقدي</option><option value="cred">بيع آجل</option><option value="cost">تكلفة بضاعة</option><option value="exp">مصروف</option></select><label>المبلغ</label><input id="ca" inputmode="decimal"><label>ملاحظة</label><input id="cn"><div class="bar"><button class="b g2" onclick="saveCash()">حفظ</button><button class="b o" onclick="closeSheet()">إلغاء</button></div>');
+  sheet('<h2>حركة جديدة</h2><label>النوع</label><select id="ck"><option value="cash">بيع نقدي</option><option value="cred">بيع آجل</option><option value="cost">تكلفة بضاعة</option><option value="exp">مصروف</option></select><label>تصنيف المصروف (للمصروفات فقط)</label><select id="cc"><option>إيجار</option><option>كهرباء وماء</option><option>رواتب</option><option>نقل</option><option>صيانة</option><option>أخرى</option></select><label>المبلغ</label><input id="ca" inputmode="decimal"><label>ملاحظة</label><input id="cn"><div class="bar"><button class="b g2" onclick="saveCash()">حفظ</button><button class="b o" onclick="closeSheet()">إلغاء</button></div>');
 }
-function saveCash(){var a=num('ca');if(a<=0){toast('أدخل مبلغًا صحيحًا');return}S.cash.push({id:uid(),k:val('ck'),a:a,d:cashDay||today(),n:val('cn')});save();closeSheet();render();toast('تم التسجيل')}
+function saveCash(){var a=num('ca');if(a<=0){toast('أدخل مبلغًا صحيحًا');return}S.cash.push({id:uid(),k:val('ck'),a:a,d:cashDay||today(),n:val('cn'),c:val('cc')});save();closeSheet();render();toast('تم التسجيل')}
 function delCash(id){S.cash=S.cash.filter(function(e){return e.id!==id});save();render()}
 
 /* reports */
@@ -199,15 +200,17 @@ function repView(){
   return'<div class="seg">'+pl('day','يومي')+pl('week','أسبوعي')+pl('month','شهري')+'</div>'+
   '<div class="card"><div class="row"><span>المبيعات</span><b>'+money(a.sales)+'</b></div><div class="row"><span>التكلفة</span><b class="r">'+money(a.cost)+'</b></div><div class="row"><span>المصروفات</span><b class="r">'+money(a.exp)+'</b></div><div class="row"><span>صافي الربح</span><b class="v '+(a.profit>=0?'g':'r')+'">'+money(a.profit)+'</b></div><div class="row"><span>السحبيات</span><b class="r">'+money(dw)+'</b></div><div class="row"><span>الباقي بعد السحب</span><b class="v">'+money(a.profit-dw)+'</b></div></div>'+
   '<div class="card"><h2>الربح عبر الفترات</h2>'+svg+'</div>'+
-  '<div class="card"><h2>تصدير ونسخ احتياطي</h2><div class="bar"><button class="b" onclick="exportCsv()">تنزيل التقرير (Excel)</button><button class="b" onclick="window.print()">طباعة / PDF</button><button class="b o" onclick="backup()">نسخة احتياطية</button><button class="b o" onclick="restore()">استعادة</button></div><div class="k">النسخة الاحتياطية نص تحفظه عندك وتلصقه في أي جهاز لنقل بياناتك.</div></div>'+
+  catCard(r)+'<div class="card"><h2>تصدير ونسخ احتياطي</h2><div class="bar"><button class="b" onclick="exportCsv()">تنزيل التقرير (Excel)</button><button class="b" onclick="window.print()">طباعة / PDF</button><button class="b o" onclick="backup()">نسخة احتياطية</button><button class="b o" onclick="restore()">استعادة</button></div><div class="k">النسخة الاحتياطية نص تحفظه عندك وتلصقه في أي جهاز لنقل بياناتك.</div></div>'+
   '<div class="card"><h2>الإعدادات</h2><label>العملة</label><input id="sc" value="'+esc(S.set.cur)+'" onchange="S.set.cur=this.value.trim()||\'ريال\';save()"><label>اسم القسم المخصص (مثل: الضمار)</label><input id="sd" value="'+esc(S.set.damar)+'" onchange="S.set.damar=this.value.trim()||\'الضمار\';save();render()"><label>كلمة مرور للدفتر (اتركها فارغة للإلغاء)</label><input id="sp" type="password" inputmode="numeric" placeholder="'+(S.set.pin?'مفعّلة':'غير مفعّلة')+'" onchange="setPin(this.value)"></div>';
 }
 function setPin(v){S.set.pin=v.trim()?btoa(unescape(encodeURIComponent(v.trim()))):'';save();toast(S.set.pin?'تم تفعيل كلمة المرور':'تم إلغاء كلمة المرور');render()}
 async function out(text,t,fn){
+  try{if(fn&&navigator.canShare){var f=new File([text],fn,{type:fn.slice(-3)==='csv'?'text/csv':'application/json'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});return}}}catch(e){if(e&&e.name==='AbortError')return}
   try{if(fn){var bl=new Blob([fn.slice(-3)==='csv'?'\ufeff'+text:text],{type:'text/plain;charset=utf-8'}),u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('تم التنزيل');return}}catch(e){}
-  var ok=false;try{navigator.clipboard.writeText(text).then(function(){toast('تم النسخ')});ok=true}catch(e){}
-  if(!ok)sheet('<h2>'+t+'</h2><textarea rows="10" id="ox" readonly>'+esc(text)+'</textarea><div class="bar"><button class="b" onclick="$(\'ox\').select()">تحديد الكل</button><button class="b o" onclick="closeSheet()">إغلاق</button></div>');
+  var ok=false;try{navigator.clipboard.writeText(text).then(function(){toast('تم النسخ')}).catch(function(){showTxt(text,t)});ok=true}catch(e){}
+  if(!ok)showTxt(text,t)
 }
+function showTxt(text,t){sheet('<h2>'+t+'</h2><textarea rows="10" id="ox" readonly>'+esc(text)+'</textarea><div class="bar"><button class="b" onclick="$(\'ox\').select()">تحديد الكل</button><button class="b o" onclick="closeSheet()">إغلاق</button></div>')}
 function exportCsv(){
   var r=range(),rows=[['التاريخ','النوع','المبلغ','ملاحظة']];
   S.cash.filter(function(e){return e.d>=r[0]&&e.d<=r[1]}).sort(function(a,b){return a.d<b.d?-1:1}).forEach(function(e){rows.push([e.d,CK[e.k],e.a,e.n||''])});
@@ -215,7 +218,7 @@ function exportCsv(){
   S.parties.forEach(function(p){rows.push([title(p.t),p.name,bal(p)])});
   out(rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'التقرير','تقرير-'+today()+'.csv');
 }
-function backup(){out(JSON.stringify({parties:S.parties,cash:S.cash,pers:S.pers,rents:S.rents,set:S.set}),'النسخة الاحتياطية','نسخة-'+today()+'.json')}
+function backup(){S.set.lastBackup=today();save();out(JSON.stringify({parties:S.parties,cash:S.cash,pers:S.pers,rents:S.rents,set:S.set}),'النسخة الاحتياطية','نسخة-'+today()+'.json')}
 function restore(){sheet('<h2>استعادة نسخة</h2><label>الصق النص المحفوظ هنا (سيحل محل البيانات الحالية)</label><textarea rows="8" id="rx"></textarea><div class="bar"><button class="b r2" onclick="doRestore()">استعادة</button><button class="b o" onclick="closeSheet()">إلغاء</button></div>')}
 function doRestore(){try{var o=JSON.parse($('rx').value);if(!o.parties||!o.cash)throw 0;S.parties=o.parties;S.cash=o.cash;S.pers=o.pers||[];S.rents=o.rents||[];S.set=Object.assign(S.set,o.set||{});save();closeSheet();render();toast('تمت الاستعادة')}catch(e){toast('النص غير صالح')}}
 
@@ -250,8 +253,17 @@ function rentPayForm(id){var x=findRent(id);sheet('<h2>'+(x.dir==='pay'?'دفع�
 function saveRentPay(id){var a=num('ya');if(a<=0){toast('أدخل مبلغًا صحيحًا');return}findRent(id).recs.push({id:uid(),m:val('ym')||today().slice(0,7),a:a,d:val('yd')||today()});save();render();openRent(id);toast('تم التسجيل')}
 function delRec(id,rid){var x=findRent(id);x.recs=x.recs.filter(function(y){return y.id!==rid});save();render();openRent(id)}
 function delRent(id){if(!confirm('حذف الإيجار وسجله؟'))return;S.rents=S.rents.filter(function(x){return x.id!==id});save();closeSheet();render()}
+function overdueN(){var t=today();return S.parties.filter(function(p){var n=nextDue(p);return n&&n<t}).length}
+function backupBanner(){var l=S.set.lastBackup;if(!(S.parties.length||S.cash.length))return'';if(l&&(new Date(today())-new Date(l))/864e5<=7)return'';return'<div class="card" style="border-color:var(--a)"><b>خذ نسخة احتياطية من بياناتك</b><div class="k">'+(l?'آخر نسخة بتاريخ '+l:'لم تأخذ أي نسخة بعد')+'</div><div class="bar"><button class="b" onclick="backup()">نسخة الآن</button></div></div>'}
+function topDebtors(){var l=list('c').filter(function(p){return bal(p)>0}).sort(function(a,b){return bal(b)-bal(a)}).slice(0,3);if(!l.length)return'';return'<div class="card"><h2>أكبر المدينين</h2>'+l.map(function(p){return'<div class="row tap" onclick="openParty(\''+p.id+'\')"><span class="n">'+esc(p.name)+'</span><b class="g">'+money(bal(p))+'</b></div>'}).join('')+'</div>'}
+function findP(id){return S.parties.filter(function(x){return x.id===id})[0]}
+function editParty(id){var p=findP(id);sheet('<h2>تعديل البيانات</h2><label>الاسم</label><input id="en" value="'+esc(p.name)+'"><label>الهاتف</label><input id="ep" inputmode="tel" value="'+esc(p.phone||'')+'"><div class="bar"><button class="b g2" onclick="saveEdit(\''+id+'\')">حفظ</button><button class="b o" onclick="openParty(\''+id+'\')">رجوع</button></div>')}
+function saveEdit(id){var p=findP(id),n=val('en');if(!n){toast('اكتب الاسم');return}p.name=n;p.phone=val('ep');save();render();openParty(id);toast('تم الحفظ')}
+function stmt(id){var p=findP(id),L=LBL[p.t],r=0,tx=p.txs.slice().sort(function(a,b){return a.d<b.d?-1:1}),ln=tx.map(function(t){r+=t.k==='debt'?t.a:-t.a;return t.d+'  '+L[t.k==='debt'?0:1]+'  '+fmt(t.a)+(t.n?'  ('+t.n+')':'')+'  ← '+fmt(r)});var txt='كشف حساب: '+p.name+'\n'+(ln.length?ln.join('\n'):'لا توجد معاملات')+'\n──────\nالمتبقي: '+fmt(bal(p))+' '+S.set.cur;if(navigator.share){navigator.share({text:txt}).catch(function(){})}else out(txt,'كشف الحساب')}
+function catCard(r){var m={};S.cash.forEach(function(e){if(e.k==='exp'&&e.d>=r[0]&&e.d<=r[1]){var c=e.c||'أخرى';m[c]=(m[c]||0)+e.a}});S.rents.forEach(function(x){if(x.biz&&x.dir==='pay')x.recs.forEach(function(y){if(y.d>=r[0]&&y.d<=r[1])m['إيجار']=(m['إيجار']||0)+y.a})});var ks=Object.keys(m).sort(function(a,b){return m[b]-m[a]});if(!ks.length)return'';return'<div class="card"><h2>المصروفات حسب البند</h2>'+ks.map(function(k){return'<div class="row"><span>'+esc(k)+'</span><b class="r">'+money(m[k])+'</b></div>'}).join('')+'</div>'}
 /* lock */
 function unlock(){var v=$('pin').value.trim();if(btoa(unescape(encodeURIComponent(v)))===S.set.pin){$('lock').style.display='none';$('pin').value=''}else{toast('كلمة المرور غير صحيحة')}}
+document.addEventListener('visibilitychange',function(){if(document.hidden&&S.set.pin)$('lock').style.display='flex'});
 if(S.set.pin)$('lock').style.display='flex';
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
