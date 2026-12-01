@@ -71,6 +71,26 @@ var DB=null,UID=null,pT=null;
 function setSync(t){var e=$('sync');if(e)e.textContent=t}
 function push(){if(!DB)return;clearTimeout(pT);pT=setTimeout(function(){DB.doc('data/users/'+UID+'/ledger').set({json:JSON.stringify(S),ts:S.ts}).then(function(){setSync('● متزامن')}).catch(function(){setSync('● تعذّرت المزامنة')})},800)}
 function adopt(o){S.parties=o.parties||[];S.cash=o.cash||[];S.pers=o.pers||[];S.rents=o.rents||[];S.set=Object.assign({cur:'ريال',damar:'الضمار',pin:''},o.set||{});S.ts=o.ts||0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function ds(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
+function today(){return ds(new Date())}
+function addDays(s,n){var d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ds(d)}
+function fmt(n){return (Math.round(n*100)/100).toLocaleString('en-US')}
+function money(n){return fmt(n)+' '+esc(S.set.cur)}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(function(){e.classList.remove('on')},1800)}
+function num(id){return parseFloat(($(id).value||'').replace(',','.'))||0}
+function val(id){return ($(id).value||'').trim()}
+function bal(p){return p.txs.reduce(function(s,t){return s+(t.k==='debt'?t.a:-t.a)},0)}
+function nextDue(p){if(bal(p)<=0)return '';var d=p.txs.filter(function(t){return t.k==='debt'&&t.due}).map(function(t){return t.due}).sort();return d[0]||''}
+function list(t){return S.parties.filter(function(p){return p.t===t})}
+function total(t){return list(t).reduce(function(s,p){return s+Math.max(bal(p),0)},0)}
+var NAMES={c:'الزبائن',s:'الموردون'};
+function title(t){return t==='d'?S.set.damar:NAMES[t]}
+var LBL={c:['دين جديد','دفعة مستلمة'],s:['فاتورة','سداد'],d:['التزام','سداد']};
+function dueChip(d){if(!d)return'';var t=today();if(d<t)return'<span class="chip late">متأخر '+d+'</span>';if(d<=addDays(t,3))return'<span class="chip">يستحق '+d+'</span>';return'<span class="k">'+d+'</span>'}
+
 /* sheet */
 function sheet(h){$('sheetBody').innerHTML=h;$('sheet').classList.add('on')}
 function closeSheet(){$('sheet').classList.remove('on')}
